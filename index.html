@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Interactive retail market basket analysis and customer segmentation dashboard using Apriori and K-Means.">
+  <title>Retail Intelligence | Market Basket & Customer Segmentation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="Retail Intelligence home">
+        <span class="brand-mark">R</span>
+        <span><strong>Retail</strong><small>INTELLIGENCE</small></span>
+      </a>
+      <div class="side-label">WORKSPACE</div>
+      <button class="nav-item active" data-tab="overview"><span>▦</span> Overview</button>
+      <button class="nav-item" data-tab="basket"><span>⌘</span> Market Basket</button>
+      <button class="nav-item" data-tab="segments"><span>◉</span> Customer Segments</button>
+      <button class="nav-item" data-tab="data"><span>▤</span> Data Explorer</button>
+      <div class="sidebar-bottom">
+        <div class="status-dot"></div>
+        <span>Analysis running locally</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <div class="eyebrow">RETAIL ANALYTICS WORKSPACE</div>
+          <h1 id="page-title">Business overview</h1>
+        </div>
+        <div class="top-actions">
+          <label class="upload-button" for="csv-file">↑ <span>Upload CSV</span></label>
+          <input id="csv-file" type="file" accept=".csv,text/csv" hidden>
+          <button class="icon-button" id="reset-data" title="Reset to sample data" aria-label="Reset data">↻</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="notice" id="notice" role="status">Using generated sample transactions. Upload your own CSV to analyse your data.</div>
+
+        <section class="tab-panel active" id="overview-panel">
+          <div class="section-heading">
+            <div><h2>Performance snapshot</h2><p>Key indicators calculated from the current transaction dataset.</p></div>
+            <span class="period-pill">LIVE DATASET</span>
+          </div>
+          <div class="kpi-grid">
+            <article class="kpi-card"><div class="kpi-top"><span>Total orders</span><span class="kpi-icon blue">▤</span></div><strong id="kpi-orders">—</strong><small>Unique invoices</small></article>
+            <article class="kpi-card"><div class="kpi-top"><span>Customers</span><span class="kpi-icon violet">♙</span></div><strong id="kpi-customers">—</strong><small>Unique customer IDs</small></article>
+            <article class="kpi-card"><div class="kpi-top"><span>Products</span><span class="kpi-icon teal">◇</span></div><strong id="kpi-products">—</strong><small>Distinct product types</small></article>
+            <article class="kpi-card"><div class="kpi-top"><span>Total revenue</span><span class="kpi-icon orange">₹</span></div><strong id="kpi-revenue">—</strong><small>Quantity × unit price</small></article>
+          </div>
+
+          <div class="dashboard-grid">
+            <article class="panel chart-panel">
+              <div class="panel-heading"><div><h3>Top selling products</h3><p>Ranked by total quantity sold</p></div><span class="subtle-tag">TOP 10</span></div>
+              <div class="chart-wrap"><canvas id="overview-products-chart"></canvas></div>
+            </article>
+            <article class="panel insight-panel">
+              <div class="panel-heading"><div><h3>Analysis summary</h3><p>What the dataset contains</p></div></div>
+              <div class="insight-list" id="overview-insights"></div>
+            </article>
+          </div>
+          <div class="method-note"><strong>Methodology</strong><span>Apriori association-rule mining identifies products purchased together. K-Means groups customers using order frequency and total spend. All calculations run in your browser.</span></div>
+        </section>
+
+        <section class="tab-panel" id="basket-panel">
+          <div class="section-heading">
+            <div><h2>Market basket analysis</h2><p>Discover product combinations using the Apriori algorithm.</p></div>
+            <span class="algorithm-pill">APRIORI</span>
+          </div>
+          <div class="control-panel">
+            <div class="control-copy"><strong>Rule parameters</strong><span>Adjust thresholds to explore stronger or more frequent associations.</span></div>
+            <label class="range-control">Minimum support <strong id="support-value">8%</strong><input id="support" type="range" min="0.02" max="0.40" step="0.02" value="0.08"></label>
+            <label class="range-control">Minimum lift <strong id="lift-value">1.2</strong><input id="lift" type="range" min="1" max="3" step="0.1" value="1.2"></label>
+            <button class="primary-button" id="run-apriori">Run analysis</button>
+          </div>
+          <div class="metric-strip">
+            <div><span>Frequent itemsets</span><strong id="itemset-count">—</strong></div>
+            <div><span>Association rules</span><strong id="rule-count">—</strong></div>
+            <div><span>Highest lift</span><strong id="highest-lift">—</strong></div>
+          </div>
+          <article class="panel">
+            <div class="panel-heading"><div><h3>Association rules</h3><p>Items on the left are associated with items on the right.</p></div><span class="subtle-tag">SORTED BY LIFT</span></div>
+            <div class="table-scroll"><table><thead><tr><th>IF CUSTOMER BUYS</th><th>THEY ALSO BUY</th><th>SUPPORT</th><th>CONFIDENCE</th><th>LIFT</th></tr></thead><tbody id="rules-body"></tbody></table></div>
+            <div class="empty-state hidden" id="rules-empty">No rules meet the current thresholds. Try lowering minimum support or lift.</div>
+          </article>
+          <p class="footnote">Support = proportion of transactions containing both itemsets. Confidence = conditional probability of the consequent given the antecedent. Lift = confidence divided by the consequent's support.</p>
+        </section>
+
+        <section class="tab-panel" id="segments-panel">
+          <div class="section-heading">
+            <div><h2>Customer segmentation</h2><p>Group customers by purchasing frequency and monetary value.</p></div>
+            <span class="algorithm-pill purple">K-MEANS CLUSTERING</span>
+          </div>
+          <div class="control-panel segment-controls">
+            <div class="control-copy"><strong>Clustering configuration</strong><span>Standardized features: order frequency and total spend.</span></div>
+            <label class="select-control">Number of clusters (K)<select id="cluster-count"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
+            <button class="primary-button" id="run-kmeans">Run clustering</button>
+          </div>
+          <div class="metric-strip">
+            <div><span>Silhouette score</span><strong id="silhouette">—</strong></div>
+            <div><span>Customers clustered</span><strong id="clustered-customers">—</strong></div>
+            <div><span>Clusters</span><strong id="cluster-total">3</strong></div>
+          </div>
+          <div class="dashboard-grid segment-grid">
+            <article class="panel chart-panel">
+              <div class="panel-heading"><div><h3>Customer cluster map</h3><p>Frequency versus total customer spend</p></div></div>
+              <div class="chart-wrap scatter-wrap"><canvas id="cluster-chart"></canvas></div>
+            </article>
+            <article class="panel">
+              <div class="panel-heading"><div><h3>Segment profile</h3><p>Average customer metrics by cluster</p></div></div>
+              <div class="table-scroll"><table><thead><tr><th>CLUSTER</th><th>CUSTOMERS</th><th>AVG. ORDERS</th><th>AVG. SPEND</th></tr></thead><tbody id="segments-body"></tbody></table></div>
+              <div class="segment-legend" id="segment-legend"></div>
+            </article>
+          </div>
+          <p class="footnote">K-Means uses standardized frequency and spend features. The silhouette score measures how well-separated the resulting clusters are; values closer to 1 generally indicate better separation.</p>
+        </section>
+
+        <section class="tab-panel" id="data-panel">
+          <div class="section-heading">
+            <div><h2>Data explorer</h2><p>Inspect the transaction-level records used in the analysis.</p></div>
+            <span class="period-pill" id="row-count-pill">0 ROWS</span>
+          </div>
+          <article class="panel">
+            <div class="data-toolbar"><div><h3>Transaction records</h3><p>Previewing up to 100 rows</p></div><input id="table-search" class="search-input" type="search" placeholder="Search records..."></div>
+            <div class="table-scroll"><table><thead><tr><th>INVOICE NO.</th><th>CUSTOMER ID</th><th>ITEM</th><th>QUANTITY</th><th>UNIT PRICE</th><th>TOTAL PRICE</th></tr></thead><tbody id="data-body"></tbody></table></div>
+            <div class="table-footer" id="table-footer"></div>
+          </article>
+          <div class="method-note"><strong>Expected CSV columns</strong><span>InvoiceNo, CustomerID, Item, Quantity, UnitPrice. Column names are case-sensitive. Each row represents a product line within an invoice.</span></div>
+        </section>
+        <footer>Retail Intelligence Dashboard <span>·</span> Apriori Association Rules <span>·</span> K-Means Customer Clustering</footer>
+      </div>
+    </main>
+  </div>
+  <script src="script.js"></script>
+</body>
+</html>
